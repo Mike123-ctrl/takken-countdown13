@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0d12" />
+  <title>宅建合格進捗マネージャー Pro</title>
+  <style>
+    :root{
+      --bg0:#07080c; --bg1:#0b0d12;
+      --card:rgba(255,255,255,.06); --line:rgba(255,255,255,.10);
+      --text:rgba(255,255,255,.92); --muted:rgba(255,255,255,.70);
+      --muted2:rgba(255,255,255,.55); --ok:#7CFFB2; --warn:#FFD37C; --danger:#FF6B6B;
+      --exam:#FFD37C;
+      --r:22px;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%; margin:0; background:var(--bg0); font-family: sans-serif;}
+    body{
+      color:var(--text);
+      background: linear-gradient(180deg, var(--bg0), var(--bg1));
+      padding: max(18px, env(safe-area-inset-top)) 18px 40px;
+    }
+    .wrap{ max-width:900px; margin:0 auto; }
+    header{ display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:20px; }
+    h1{ margin:0; font-size:24px; letter-spacing:1px; }
+    .sub{ font-size:12px; color:var(--muted); margin-top:4px; }
+
+    .grid{ display:grid; grid-template-columns: 1.2fr 0.8fr; gap:20px; }
+    @media (max-width: 800px){ .grid{grid-template-columns:1fr} }
+
+    .card{
+      background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.03));
+      border: 1px solid var(--line); border-radius: var(--r); padding: 20px;
+      box-shadow: 0 20px 50px rgba(0,0,0,.5); margin-bottom:20px;
+    }
+    h2{ margin:0 0 15px; font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:1px; }
+
+    /* カウントダウン */
+    .count{ display:grid; grid-template-columns: repeat(3, 1fr); gap:10px; margin:15px 0; }
+    .box{ background: rgba(0,0,0,.3); border-radius:15px; padding:15px 5px; text-align:center; border:1px solid var(--line); }
+    .num{ font-size:32px; font-weight:800; line-height:1; }
+    .lab{ font-size:10px; color:var(--muted); margin-top:8px; }
+
+    /* 入力エリア */
+    .row{
+      display:flex; justify-content:space-between; align-items:center;
+      padding:12px; background: rgba(0,0,0,.2); border:1px solid var(--line);
+      border-radius:12px; margin-bottom:8px;
+    }
+    .row.total-row{ background: rgba(124,255,178,0.1); border-color: rgba(124,255,178,0.3); margin-top:15px; }
+    .input-num{
+      background: rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.2);
+      border-radius:8px; color:#fff; width:70px; padding:6px; text-align:right; font-size:16px; outline:none;
+    }
+    .total-val{ font-weight:800; color:var(--ok); font-size:20px; }
+
+    /* グラフ */
+    .graph-area{ width:100%; height:220px; margin-top:10px; position:relative; }
+    #svgProgress{ width:100%; height:100%; overflow:visible; display:block; }
+
+    .btn{
+      width:100%; padding:12px; border-radius:12px; border:1px solid var(--line);
+      background:rgba(255,255,255,0.08); color:#fff; font-weight:600; cursor:pointer;
+    }
+    .btn:hover{ background:rgba(255,255,255,0.15); }
+    .msg{ font-size:13px; line-height:1.6; color:var(--muted); }
+    .exam-badge{
+      display:inline-block;
+      margin-top:8px;
+      padding:6px 10px;
+      border-radius:999px;
+      font-size:11px;
+      color:#201600;
+      background:linear-gradient(180deg, #ffe7a8, #ffd37c);
+      font-weight:700;
+      box-shadow:0 0 0 1px rgba(255,211,124,.35) inset;
+    }
+  </style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <div class="title">
+      <h1>宅建進捗マネージャー</h1>
+      <div class="sub">2026年10月18日 本番まで「正解」を積み上げる</div>
+      <div class="exam-badge">試験日：2026/10/18</div>
+    </div>
+  </header>
+
+  <div class="grid">
+    <main>
+      <section class="card">
+        <div class="count">
+          <div class="box"><div id="rm" class="num">0</div><div class="lab">MONTHS</div></div>
+          <div class="box"><div id="rw" class="num">0</div><div class="lab">WEEKS</div></div>
+          <div class="box"><div id="rd" class="num">0</div><div class="lab">DAYS</div></div>
+        </div>
+        <p id="mainMsg" class="msg">読み込み中...</p>
+      </section>
+
+      <section class="card">
+        <h2>日別・未正解数推移 (Progress)</h2>
+        <div class="graph-area">
+          <svg id="svgProgress" viewBox="0 0 100 60" preserveAspectRatio="none">
+            <!-- 背景ガイド -->
+            <line x1="8" y1="10" x2="8" y2="50" stroke="rgba(255,255,255,0.08)" stroke-width="0.4" />
+            <line x1="8" y1="50" x2="96" y2="50" stroke="rgba(255,255,255,0.08)" stroke-width="0.4" />
+            <line x1="8" y1="30" x2="96" y2="30" stroke="rgba(255,255,255,0.05)" stroke-width="0.3" stroke-dasharray="1.2 1.4" />
+
+            <!-- 理想線 -->
+            <line id="idealLine" x1="8" y1="10" x2="96" y2="50"
+                  stroke="rgba(255,255,255,0.14)" stroke-width="0.7" stroke-dasharray="1.5 1.5" />
+
+            <!-- 試験日ライン -->
+            <line id="examLine" x1="96" y1="8" x2="96" y2="50"
+                  stroke="#FFD37C" stroke-width="0.8" stroke-dasharray="2 1.2" />
+            <text id="examLabel" x="95.5" y="7" text-anchor="end"
+                  font-size="3.2" fill="#FFD37C">試験日</text>
+
+            <!-- 実績線 -->
+            <polyline id="graphLine" points="" fill="none" stroke="#7CFFB2" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" />
+
+            <!-- 点 -->
+            <g id="pointLayer"></g>
+
+            <!-- 最新マーカー -->
+            <circle id="todayMarker" cx="-10" cy="-10" r="1.6" fill="#7CFFB2" />
+            <circle id="todayHalo" cx="-10" cy="-10" r="2.8" fill="rgba(124,255,178,0.15)" />
+
+            <!-- 軸ラベル -->
+            <text id="leftLabel" x="8" y="56" text-anchor="start" font-size="3.2" fill="rgba(255,255,255,.60)">2026/2/22</text>
+            <text id="rightLabel" x="96" y="56" text-anchor="end" font-size="3.2" fill="#FFD37C">2026/10/18</text>
+          </svg>
+        </div>
+
+        <div class="msg" style="margin-top:15px; font-size:11px; text-align:center;">
+          実線＝実績 / 点線＝理想ペース / 金線＝試験日
+        </div>
+      </section>
+    </main>
+
+    <aside class="side">
+      <section class="card">
+        <h2>未正解の残り数</h2>
+        <div class="row">
+          <span style="font-size:13px;">権利関係</span>
+          <input type="number" id="in-kenri" class="input-num" placeholder="0">
+        </div>
+        <div class="row">
+          <span style="font-size:13px;">法令上の制限</span>
+          <input type="number" id="in-horei" class="input-num" placeholder="0">
+        </div>
+        <div class="row">
+          <span style="font-size:13px;">宅建業法</span>
+          <input type="number" id="in-gyohou" class="input-num" placeholder="0">
+        </div>
+        <div class="row total-row">
+          <span style="font-size:13px; color:var(--ok); font-weight:700;">残り合計</span>
+          <div class="v"><span id="totalNum" class="total-val">0</span><span style="font-size:10px; margin-left:4px; color:var(--ok);">問</span></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <button id="btnCheer" class="btn">気合いを注入する</button>
+        <button id="btnReset" class="btn" style="margin-top:10px; background:none; border:none; color:var(--muted2); font-size:10px;">グラフ履歴をリセット</button>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<script>
+(() => {
+  const TARGET_DATE = new Date("2026-10-18T13:00:00+09:00");
+  const RECORD_START_DATE = new Date("2026-02-22T00:00:00+09:00");
+  const STORAGE_KEY = "takken_final_v2";
+  const $ = id => document.getElementById(id);
+
+  // state.history = [{ d: "YYYY-MM-DD", v: 数値 }]
+  let state = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {
+    inputs: { kenri: 0, horei: 0, gyohou: 0 },
+    history: [],
+    baseline: null
+  };
+
+  const save = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+
+  function fmtDate(dateObj) {
+    const y = dateObj.getFullYear();
+    const m = dateObj.getMonth() + 1;
+    const d = dateObj.getDate();
+    return `${y}-${String(m).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
+  }
+
+  function fmtDateJP(dateObj) {
+    const y = dateObj.getFullYear();
+    const m = dateObj.getMonth() + 1;
+    const d = dateObj.getDate();
+    return `${y}/${m}/${d}`;
+  }
+
+  function parseYMD(str) {
+    const [y,m,d] = str.split("-").map(Number);
+    return new Date(y, m - 1, d);
+  }
+
+  function daysBetween(a, b) {
+    const start = new Date(a.getFullYear(), a.getMonth(), a.getDate());
+    const end = new Date(b.getFullYear(), b.getMonth(), b.getDate());
+    return Math.round((end - start) / 86400000);
+  }
+
+  function updateTimer() {
+    const now = new Date();
+    const diff = TARGET_DATE - now;
+    if (diff <= 0) {
+      $("mainMsg").textContent = "本番当日です。ここまで積み上げた分、落ち着いて取りにいきましょう。";
+      $("rm").textContent = 0;
+      $("rw").textContent = 0;
+      $("rd").textContent = 0;
+      return;
+    }
+
+    const daysTotal = Math.floor(diff / 86400000);
+    $("rm").textContent = Math.floor(daysTotal / 30);
+    $("rw").textContent = Math.floor((daysTotal % 30) / 7);
+    $("rd").textContent = daysTotal % 7;
+
+    if (daysTotal > 100) $("mainMsg").textContent = "仕込み期：未正解を減らす土台づくり。今日の1問が未来の10点。";
+    else if (daysTotal > 30) $("mainMsg").textContent = "加速期：弱点を見つけたら即つぶし。数字を下げにいく時期です。";
+    else $("mainMsg").textContent = "直前期：取れる問題を確実に取り切る。残数を最後まで削りましょう。";
+  }
+
+  function getCurrentInputs() {
+    return {
+      kenri: parseInt($("in-kenri").value) || 0,
+      horei: parseInt($("in-horei").value) || 0,
+      gyohou: parseInt($("in-gyohou").value) || 0
+    };
+  }
+
+  function hasAnyInputValue() {
+    return ["in-kenri", "in-horei", "in-gyohou"].some(id => $(id).value !== "");
+  }
+
+  function updateTotalOnly() {
+    const v = getCurrentInputs();
+    const total = v.kenri + v.horei + v.gyohou;
+    $("totalNum").textContent = total;
+    state.inputs = v;
+    save();
+    return total;
+  }
+
+  function saveTodayRecord() {
+    const total = updateTotalOnly();
+
+    // 何も入力していない初回空状態は記録しない
+    if (!hasAnyInputValue() && state.history.length === 0) {
+      drawGraph();
+      return;
+    }
+
+    const todayStr = fmtDate(new Date());
+    const lastEntry = state.history[state.history.length - 1];
+
+    if (!state.baseline && total > 0) {
+      state.baseline = total;
+    }
+
+    if (!lastEntry || lastEntry.d !== todayStr) {
+      state.history.push({ d: todayStr, v: total });
+    } else {
+      lastEntry.v = total;
+    }
+
+    // 日付順に整列
+    state.history.sort((a, b) => parseYMD(a.d) - parseYMD(b.d));
+
+    // 同日重複排除（最後の値を優先）
+    const map = new Map();
+    state.history.forEach(item => map.set(item.d, item.v));
+    state.history = Array.from(map.entries()).map(([d, v]) => ({ d, v }));
+    state.history.sort((a, b) => parseYMD(a.d) - parseYMD(b.d));
+
+    save();
+    drawGraph();
+  }
+
+  function drawGraph() {
+    const history = state.history || [];
+    const pointLayer = $("pointLayer");
+    pointLayer.innerHTML = "";
+
+    $("leftLabel").textContent = fmtDateJP(RECORD_START_DATE);
+    $("rightLabel").textContent = fmtDateJP(TARGET_DATE);
+
+    if (history.length === 0) {
+      $("graphLine").setAttribute("points", "");
+      $("todayMarker").setAttribute("cx", -10);
+      $("todayMarker").setAttribute("cy", -10);
+      $("todayHalo").setAttribute("cx", -10);
+      $("todayHalo").setAttribute("cy", -10);
+      return;
+    }
+
+    const chart = { left: 8, right: 96, top: 8, bottom: 50 };
+    const chartW = chart.right - chart.left;
+    const chartH = chart.bottom - chart.top;
+
+    const totalDays = Math.max(1, daysBetween(RECORD_START_DATE, TARGET_DATE));
+    const maxHistoryVal = Math.max(...history.map(h => h.v), 0);
+    const baseForIdeal = state.baseline || history[0].v || maxHistoryVal || 10;
+    const maxVal = Math.max(maxHistoryVal, baseForIdeal, 10);
+    const paddedMax = Math.ceil(maxVal * 1.15);
+
+    function getX(dateStr) {
+      const d = parseYMD(dateStr);
+      const elapsed = Math.max(0, Math.min(totalDays, daysBetween(RECORD_START_DATE, d)));
+      return chart.left + (elapsed / totalDays) * chartW;
+    }
+
+    function getY(val) {
+      return chart.bottom - (val / paddedMax) * chartH;
+    }
+
+    // 理想線（開始残数→試験日0）
+    const firstRecorded = history[0];
+    const idealStartVal = state.baseline || firstRecorded.v || 0;
+    $("idealLine").setAttribute("x1", getX(firstRecorded.d));
+    $("idealLine").setAttribute("y1", getY(idealStartVal));
+    $("idealLine").setAttribute("x2", chart.right);
+    $("idealLine").setAttribute("y2", getY(0));
+
+    // 実績線
+    const points = history.map(h => `${getX(h.d)},${getY(h.v)}`).join(" ");
+    $("graphLine").setAttribute("points", points);
+
+    // 各日の点
+    history.forEach((h, idx) => {
+      const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      c.setAttribute("cx", getX(h.d));
+      c.setAttribute("cy", getY(h.v));
+      c.setAttribute("r", idx === history.length - 1 ? "0" : "0.7");
+      c.setAttribute("fill", "rgba(124,255,178,0.85)");
+      pointLayer.appendChild(c);
+    });
+
+    // 最新点
+    const last = history[history.length - 1];
+    const lx = getX(last.d);
+    const ly = getY(last.v);
+    $("todayMarker").setAttribute("cx", lx);
+    $("todayMarker").setAttribute("cy", ly);
+    $("todayHalo").setAttribute("cx", lx);
+    $("todayHalo").setAttribute("cy", ly);
+
+    // 試験日ラインを明示
+    $("examLine").setAttribute("x1", chart.right);
+    $("examLine").setAttribute("x2", chart.right);
+    $("examLine").setAttribute("y1", chart.top);
+    $("examLine").setAttribute("y2", chart.bottom);
+    $("examLabel").setAttribute("x", chart.right - 0.5);
+  }
+
+  function init() {
+    $("in-kenri").value = state.inputs.kenri || "";
+    $("in-horei").value = state.inputs.horei || "";
+    $("in-gyohou").value = state.inputs.gyohou || "";
+
+    updateTotalOnly();
+    drawGraph();
+    updateTimer();
+    setInterval(updateTimer, 60000);
+
+    ["in-kenri", "in-horei", "in-gyohou"].forEach(id => {
+      $(id).addEventListener("input", saveTodayRecord);
+    });
+
+    $("btnCheer").addEventListener("click", () => {
+      const msg = [
+        "今日の1問、未来の合格。コツコツが一番強いです。",
+        "未正解が減るたび、合格が近づきます。数字はうそをつきません。",
+        "宅建は一気に勝つ試験じゃなく、毎日削って勝つ試験です。"
+      ];
+      alert(msg[Math.floor(Math.random() * msg.length)]);
+    });
+
+    $("btnReset").addEventListener("click", () => {
+      if (confirm("グラフ履歴をリセットしますか？（入力中の現在値は残ります）")) {
+        state.history = [];
+        state.baseline = null;
+        save();
+        drawGraph();
+      }
+    });
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
